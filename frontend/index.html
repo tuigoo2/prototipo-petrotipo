@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PETROBRAS AI — Painel de Campo</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ── TOPBAR ──────────────────────────────────────────────────── -->
+  <header class="topbar">
+    <div class="topbar-brand">⬡ CAMPO-AI</div>
+    <div class="topbar-sep"></div>
+    <div class="topbar-info">
+      <span class="status-dot green"></span>
+      <span id="userFullName">—</span>
+    </div>
+    <div class="topbar-sep"></div>
+    <div id="userBadge"></div>
+    <div class="topbar-spacer"></div>
+    <div class="token-timer ok" id="tokenTimer">TOKEN: --:--</div>
+    <div class="topbar-sep"></div>
+    <div class="topbar-clock" id="topClock">--:--:--</div>
+    <div class="topbar-sep"></div>
+    <button class="logout-btn" onclick="logout()">LOGOUT</button>
+  </header>
+
+  <!-- ── LAYOUT PRINCIPAL ────────────────────────────────────────── -->
+  <div class="app-layout">
+
+    <!-- ── SIDEBAR ──────────────────────────────────────────────── -->
+    <aside class="sidebar" id="sidebar">
+
+      <!-- Perfil -->
+      <div>
+        <div class="sidebar-section-title">ID Operador</div>
+        <div style="font-family:var(--font-data);font-size:11px;color:var(--text);line-height:1.8;">
+          <div><span style="color:var(--text);">LOGIN&nbsp;&nbsp;</span><span id="sUserName" style="color:var(--text-hi);">—</span></div>
+          <div><span style="color:var(--text);">PAPEL&nbsp;&nbsp;</span><span id="sUserRole" style="color:var(--green-pb);">—</span></div>
+          <div><span style="color:var(--text);">ACESSO</span> <span id="sUserLevel" style="color:var(--green-pb);">—</span></div>
+        </div>
+      </div>
+
+      <!-- Permissões -->
+      <div>
+        <div class="sidebar-section-title">Permissões</div>
+        <div class="perm-list" id="permList">
+          <!-- preenchido por JS -->
+        </div>
+      </div>
+
+      <!-- Resumo -->
+      <div>
+        <div class="sidebar-section-title">Resumo do Sistema</div>
+        <div class="summary-grid" id="summaryGrid">
+          <div class="summary-cell"><span class="number" id="countEquip">—</span><span class="label">Equip.</span></div>
+          <div class="summary-cell"><span class="number" id="countAlertas">—</span><span class="label">Alertas</span></div>
+          <div class="summary-cell"><span class="number" id="countCritico">—</span><span class="label" style="color:var(--red);">Críticos</span></div>
+          <div class="summary-cell"><span class="number" id="countManut">—</span><span class="label" style="color:var(--amber);">Manut.</span></div>
+        </div>
+      </div>
+
+      <!-- Equipamentos -->
+      <div>
+        <div class="sidebar-section-title">Equipamentos</div>
+        <div id="equipList" style="display:flex;flex-direction:column;gap:6px;">
+          <div style="font-family:var(--font-data);font-size:11px;color:var(--text);padding:8px;text-align:center;">
+            <span class="spinner"></span> Carregando...
+          </div>
+        </div>
+      </div>
+
+      <!-- Alertas -->
+      <div>
+        <div class="sidebar-section-title">Alertas Ativos</div>
+        <div id="alertList" style="display:flex;flex-direction:column;gap:6px;">
+          <div style="font-family:var(--font-data);font-size:11px;color:var(--text);padding:8px;text-align:center;">
+            <span class="spinner"></span> Carregando...
+          </div>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- ── CHAT ──────────────────────────────────────────────────── -->
+    <main class="chat-area">
+      <div class="chat-header">
+        <span style="font-size:20px;">🤖</span>
+        <div>
+          <div class="chat-header-title">ASSISTENTE DE CAMPO — IA</div>
+          <div style="font-family:var(--font-data);font-size:10px;color:var(--text);letter-spacing:1px;">
+            Powered by Gemini · Acesso controlado por RBAC
+          </div>
+        </div>
+        <div style="margin-left:auto;display:flex;gap:10px;align-items:center;">
+          <button class="btn btn-primary btn-sm" onclick="loadData()">↺ ATUALIZAR</button>
+        </div>
+      </div>
+
+      <div class="chat-messages" id="chatMessages">
+        <!-- Mensagem de boas-vindas -->
+        <div class="welcome-msg" id="welcomeMsg">
+          <div class="welcome-icon">🛢️</div>
+          <div class="welcome-title">ASSISTENTE PETROBRAS</div>
+          <div class="welcome-text">
+            Olá! Sou a IA de campo da Petrobras.<br/>
+            Posso responder perguntas sobre equipamentos e alertas com base nos dados autorizados para o seu perfil.
+          </div>
+          <div class="example-queries" id="exampleQueries">
+            <!-- preenchido por JS conforme o papel -->
+          </div>
+        </div>
+      </div>
+
+      <div class="chat-input-bar">
+        <button class="voice-btn" id="voiceBtn" title="Pesquisar por voz (microfone)" aria-label="Ativar microfone">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="18" height="18">
+            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2H3v2a9 9 0 0 0 8 8.94V23h2v-2.06A9 9 0 0 0 21 12v-2h-2z"/>
+          </svg>
+          <span class="voice-status-text" id="voiceStatus">MIC</span>
+        </button>
+        <textarea
+          class="chat-input"
+          id="questionInput"
+          placeholder="Pergunte sobre equipamentos, alertas, status operacional... (ou use o microfone)"
+          rows="1"
+          maxlength="600"
+        ></textarea>
+        <button class="send-btn" id="sendBtn" onclick="sendQuery()" title="Enviar (Enter)">➤</button>
+      </div>
+    </main>
+  </div>
+
+  <!-- Toast container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

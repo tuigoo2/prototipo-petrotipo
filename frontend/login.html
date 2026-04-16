@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PETROBRAS AI — Acesso Seguro</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .login-wrap { width: 100%; max-width: 420px; }
+    .login-card { padding: 40px 36px; }
+
+    .status-bar {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 12px; color: var(--text);
+      margin-bottom: 28px; padding: 8px 12px;
+      background: var(--green-light); border: 1px solid #C3E6CB; border-radius: var(--radius);
+    }
+
+    /* Remove decorações futuristas */
+    .corner-tl, .corner-tr, .corner-bl, .corner-br { display: none; }
+    .scan-line { display: none; }
+
+    /* ── VOICE AUTH ─────────────────────────────────────── */
+    .voice-auth-section {
+      margin: 22px 0 0;
+      border-top: 1px solid var(--border);
+      padding-top: 20px;
+    }
+
+    .voice-auth-title {
+      font-size: 12px; font-weight: 600;
+      color: var(--text); margin-bottom: 14px;
+      display: flex; align-items: center; gap: 8px;
+    }
+
+    .voice-login-btn {
+      width: 100%; padding: 12px;
+      background: #FAFAFA;
+      border: 1px solid var(--border); border-radius: var(--radius);
+      color: var(--text); font-size: 13px; font-weight: 500;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px;
+      transition: all 0.18s;
+    }
+    .voice-login-btn:hover { background: var(--green-light); border-color: var(--green-pb); color: var(--green-pb); }
+    .voice-login-btn.listening { background: var(--green-light); border-color: var(--green-pb); color: var(--green-pb); }
+
+    .voice-mic-icon { width: 20px; height: 20px; flex-shrink: 0; }
+
+    .voice-waveform { display:none; align-items:center; gap:3px; height:20px; }
+    .voice-waveform.active { display:flex; }
+    .voice-waveform span { width:3px; background:var(--green-pb); border-radius:2px; animation:wave 0.6s ease-in-out infinite; }
+    .voice-waveform span:nth-child(1){height:6px;animation-delay:0s}
+    .voice-waveform span:nth-child(2){height:14px;animation-delay:.1s}
+    .voice-waveform span:nth-child(3){height:20px;animation-delay:.2s}
+    .voice-waveform span:nth-child(4){height:14px;animation-delay:.3s}
+    .voice-waveform span:nth-child(5){height:6px;animation-delay:.4s}
+    @keyframes wave { 0%,100%{transform:scaleY(0.4)} 50%{transform:scaleY(1)} }
+
+    /* Estado de captura em dois passos */
+    .voice-step-indicator {
+      margin-top: 8px;
+      display: none;
+      gap: 6px;
+    }
+    .voice-step-indicator.visible { display: flex; }
+    .voice-step {
+      flex: 1; padding: 5px 8px; text-align: center;
+      font-size: 11px; font-weight: 500;
+      border: 1px solid var(--border); border-radius: var(--radius);
+      color: var(--text); background: #FAFAFA;
+      transition: all 0.2s;
+    }
+    .voice-step.active {
+      border-color: var(--green-pb); color: var(--green-pb);
+      background: var(--green-light);
+    }
+    .voice-step.done {
+      border-color: #C3E6CB; color: var(--green-dark); opacity: 0.8;
+    }
+
+    .voice-transcript {
+      margin-top: 10px; padding: 10px 12px;
+      background: #FAFAFA; border: 1px solid var(--border); border-radius: var(--radius);
+      font-size: 12px; color: var(--text);
+      min-height: 36px; display: none; line-height: 1.5;
+    }
+    .voice-transcript.visible { display: block; }
+    .voice-transcript .interim { color: var(--text-muted); }
+
+    .voice-hint {
+      margin-top: 8px; font-size: 11px;
+      color: var(--text-muted); line-height: 1.7;
+    }
+    .voice-hint strong { color: var(--green-pb); }
+
+    /* ── DEMO USERS ─────────────────────────────────────── */
+    .demo-users {
+      margin-top: 20px; padding: 14px;
+      background: #FAFAFA; border: 1px solid var(--border); border-radius: var(--radius);
+    }
+    .demo-users-title {
+      font-size: 11px; font-weight: 600;
+      color: var(--text-muted); margin-bottom: 10px; text-transform: uppercase;
+    }
+    .demo-user-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 6px 0; border-bottom: 1px solid var(--border);
+      cursor: pointer; transition: all 0.15s;
+    }
+    .demo-user-row:last-child { border-bottom: none; }
+    .demo-user-row:hover .demo-user-name { color: var(--green-pb); }
+    .demo-user-name { font-size: 13px; color: var(--text-hi); transition: color 0.15s; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="login-wrap">
+      <div class="hud-panel login-card" style="position:relative;overflow:hidden;">
+        <div class="corner-tl"></div><div class="corner-tr"></div>
+        <div class="corner-bl"></div><div class="corner-br"></div>
+        <div class="scan-line"></div>
+
+        <div class="sys-logo">
+          <div class="brand">Petrobras Corporation</div>
+          <div class="title">CAMPO-AI</div>
+          <div class="subtitle">Sistema Seguro de Campo</div>
+        </div>
+
+        <div class="status-bar">
+          <span class="status-dot green"></span>
+          <span>SISTEMA ONLINE</span>
+          <span style="margin-left:auto;font-family:var(--font-data);font-size:10px;color:var(--green-hi);" id="clock">--:--:--</span>
+        </div>
+
+        <form id="loginForm" autocomplete="off">
+          <div class="field-group">
+            <label class="field-label" for="username">▸ Identificação do Operador</label>
+            <input class="field-input" type="text" id="username" placeholder="usuário" autocomplete="off" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="password">▸ Código de Acesso</label>
+            <input class="field-input" type="password" id="password" placeholder="••••••••" autocomplete="off" />
+          </div>
+          <button class="btn btn-primary" type="submit" id="loginBtn">INICIAR AUTENTICAÇÃO</button>
+        </form>
+
+        <div id="loginMsg" class="msg"></div>
+
+        <!-- ── VOICE LOGIN ──────────────────────────────────── -->
+        <div class="voice-auth-section">
+          <div class="voice-auth-title">Login por Voz</div>
+
+          <button class="voice-login-btn" id="voiceLoginBtn">
+            <svg class="voice-mic-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2H3v2a9 9 0 0 0 8 8.94V23h2v-2.06A9 9 0 0 0 21 12v-2h-2z"/>
+            </svg>
+            <div class="voice-waveform" id="loginWave">
+              <span></span><span></span><span></span><span></span><span></span>
+            </div>
+            <span id="voiceLoginLabel">AUTENTICAR POR VOZ</span>
+          </button>
+
+          <!-- Indicador de etapa (usuário / senha) -->
+          <div class="voice-step-indicator" id="voiceStepIndicator">
+            <div class="voice-step" id="stepUser">1 · USUÁRIO</div>
+            <div class="voice-step" id="stepPass">2 · SENHA</div>
+          </div>
+
+          <div class="voice-transcript" id="voiceTranscript">
+            <span id="voiceText">Aguardando...</span>
+          </div>
+
+          <div class="voice-hint" id="voiceHint" style="display:none;">
+            Modo dois passos: diga o <strong>usuário</strong> → depois a <strong>senha</strong><br/>
+            Ou atalhos: <strong>"entrar como admin"</strong> · <strong>"entrar como técnico"</strong> · <strong>"entrar como supervisor"</strong>
+          </div>
+        </div>
+
+        <div class="demo-users">
+          <div class="demo-users-title">▸ Usuários de demonstração (clique para preencher)</div>
+          <div class="demo-user-row" data-user="tecnico1" data-pass="Tecnico@123">
+            <span class="demo-user-name">tecnico1</span>
+            <span class="badge badge-tecnico">TÉCNICO</span>
+          </div>
+          <div class="demo-user-row" data-user="supervisor1" data-pass="Supervisor@123">
+            <span class="demo-user-name">supervisor1</span>
+            <span class="badge badge-supervisor">SUPERVISOR</span>
+          </div>
+          <div class="demo-user-row" data-user="admin" data-pass="Admin@123">
+            <span class="demo-user-name">admin</span>
+            <span class="badge badge-admin">ADMIN</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="text-align:center;margin-top:16px;font-family:var(--font-data);font-size:9px;color:var(--text-muted);letter-spacing:1px;">
+        ACESSO RESTRITO — SOMENTE PESSOAL AUTORIZADO
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ── Limpa sessão anterior ─────────────────────────────────────
+    sessionStorage.removeItem('access_token');
+    sessionStorage.removeItem('user_data');
+
+    // ── Relógio ───────────────────────────────────────────────────
+    (function() {
+      const el = document.getElementById('clock');
+      const tick = () => { el.textContent = new Date().toLocaleTimeString('pt-BR'); };
+      setInterval(tick, 1000); tick();
+    })();
+
+    // ── Preenche campos demo ──────────────────────────────────────
+    function fillLogin(u, p) {
+      document.getElementById('username').value = u;
+      document.getElementById('password').value = p;
+    }
+    document.querySelectorAll('.demo-user-row').forEach(row => {
+      row.addEventListener('click', () => fillLogin(row.dataset.user, row.dataset.pass));
+    });
+
+    // ── Formulário de login ───────────────────────────────────────
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const u = document.getElementById('username').value.trim();
+      const p = document.getElementById('password').value;
+      if (!u || !p) { showMsg('error', '⚠ Preencha todos os campos.'); return; }
+      await doLogin(u, p);
+    });
+
+    async function doLogin(username, password) {
+      const btn = document.getElementById('loginBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> AUTENTICANDO...';
+      document.getElementById('loginMsg').className = 'msg';
+      try {
+        const res  = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password }),
+        });
+        const data = await res.json();
+        if (!res.ok) { showMsg('error', '✕ ' + (data.error || 'Credenciais inválidas.')); return; }
+        sessionStorage.setItem('mfa_token', data.mfa_token);
+        if (data.demo_mfa_code) sessionStorage.setItem('demo_mfa', data.demo_mfa_code);
+        showMsg('ok', '✓ Credenciais válidas. Redirecionando...');
+        setTimeout(() => { window.location.href = '/mfa'; }, 900);
+      } catch (err) {
+        showMsg('error', '✕ Erro de conexão com o servidor.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'INICIAR AUTENTICAÇÃO';
+      }
+    }
+
+    function showMsg(type, text) {
+      const el = document.getElementById('loginMsg');
+      el.textContent = text;
+      el.className = 'msg show ' + type;
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    //  LOGIN POR VOZ — Sistema em dois passos: Usuário → Senha
+    // ══════════════════════════════════════════════════════════════
+    const SpeechAPI = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+
+    // Mapeamento fonético para senhas especiais
+    const PHONETIC_MAP = {
+      'arroba':'@','ponto':'.','hífen':'-','underline':'_',
+      'traço':'-','underscore':'_','at':'@','número':'#',
+      'cifrao':'$','cifrao':'$'
+    };
+
+    // Atalhos de usuários demo
+    const DEMO_ALIASES = {
+      'admin':      { user: 'admin',       pass: 'Admin@123' },
+      'técnico':    { user: 'tecnico1',    pass: 'Tecnico@123' },
+      'tecnico':    { user: 'tecnico1',    pass: 'Tecnico@123' },
+      'supervisor': { user: 'supervisor1', pass: 'Supervisor@123' },
+    };
+
+    // Estado da captura de voz
+    let voiceRec     = null;
+    let voiceActive  = false;
+    let voiceStep    = 'idle';   // 'idle' | 'username' | 'password'
+    let capturedUser = '';
+
+    const voiceLoginBtn   = document.getElementById('voiceLoginBtn');
+    const voiceStepInd    = document.getElementById('voiceStepIndicator');
+    const stepUserEl      = document.getElementById('stepUser');
+    const stepPassEl      = document.getElementById('stepPass');
+    const voiceTranscript = document.getElementById('voiceTranscript');
+    const voiceText       = document.getElementById('voiceText');
+    const voiceHint       = document.getElementById('voiceHint');
+    const loginWave       = document.getElementById('loginWave');
+    const voiceLabel      = document.getElementById('voiceLoginLabel');
+
+    if (!SpeechAPI) {
+      voiceLoginBtn.style.opacity = '0.4';
+      voiceLoginBtn.title = 'Reconhecimento de voz requer Chrome ou Edge';
+    }
+
+    voiceLoginBtn.addEventListener('click', () => {
+      if (!SpeechAPI) { alert('Reconhecimento de voz não suportado. Use Chrome ou Edge.'); return; }
+      if (voiceActive) { stopVoice(); return; }
+      startVoiceCapture('username');
+    });
+
+    function startVoiceCapture(step) {
+      voiceStep  = step;
+      voiceRec   = new SpeechAPI();
+      voiceRec.lang = 'pt-BR';
+      voiceRec.interimResults = true;
+      voiceRec.maxAlternatives = 3;
+      voiceRec.continuous = false;
+
+      // Instruções para cada etapa
+      const hints = {
+        username: '🎙 Diga o nome do usuário...',
+        password: '🎙 Diga a senha (letras + números)...',
+      };
+      const labels = {
+        username: 'OUVINDO USUÁRIO...',
+        password: 'OUVINDO SENHA...',
+      };
+
+      voiceRec.onstart = () => {
+        voiceActive = true;
+        voiceLoginBtn.classList.add('listening');
+        voiceLabel.textContent = labels[step] || 'OUVINDO...';
+        loginWave.classList.add('active');
+        voiceTranscript.classList.add('visible');
+        voiceText.textContent = hints[step] || '🎙 Ouvindo...';
+        voiceHint.style.display = 'block';
+
+        // Atualiza indicador de etapa
+        voiceStepInd.classList.add('visible');
+        stepUserEl.className = 'voice-step' + (step === 'username' ? ' active' : (capturedUser ? ' done' : ''));
+        stepPassEl.className = 'voice-step' + (step === 'password' ? ' active' : '');
+      };
+
+      voiceRec.onresult = (e) => {
+        let interim = '', final = '';
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const t = e.results[i][0].transcript;
+          if (e.results[i].isFinal) final += t; else interim += t;
+        }
+        voiceText.textContent = '';
+        if (final) {
+          voiceText.textContent = final;
+        } else if (interim) {
+          voiceText.textContent = interim;
+          const span = document.createElement('span');
+          span.className = 'interim';
+          span.textContent = ' ' + interim;
+          voiceText.appendChild(span);
+        }
+        if (final) processVoiceResult(step, final.trim().toLowerCase());
+      };
+
+      voiceRec.onerror = (e) => {
+        const msgs = {
+          'not-allowed':   '⚠ Permissão de microfone negada.',
+          'no-speech':     '⚠ Nenhuma fala detectada.',
+          'audio-capture': '⚠ Microfone não encontrado.',
+        };
+        voiceText.textContent = msgs[e.error] || '⚠ Erro: ' + e.error;
+        stopVoice();
+      };
+
+      voiceRec.onend = () => { if (voiceActive) stopVoice(); };
+      voiceRec.start();
+    }
+
+    function stopVoice() {
+      voiceActive = false;
+      if (voiceRec) { try { voiceRec.stop(); } catch (_) {} voiceRec = null; }
+      voiceLoginBtn.classList.remove('listening');
+      voiceLabel.textContent = 'AUTENTICAR POR VOZ';
+      loginWave.classList.remove('active');
+    }
+
+    function processVoiceResult(step, text) {
+      stopVoice();
+
+      if (step === 'username') {
+        // Verifica atalhos de demo primeiro (ex: "entrar como admin")
+        const aliasMatch = text.match(/(?:entrar|logar|login|acesso)\s+(?:como\s+)?(admin|técnico|tecnico|supervisor)/);
+        if (aliasMatch) {
+          const creds = DEMO_ALIASES[aliasMatch[1]];
+          if (creds) {
+            voiceText.textContent = '✓ Demo: ' + creds.user + ' · Autenticando...';
+            fillLogin(creds.user, creds.pass);
+            setTimeout(() => doLogin(creds.user, creds.pass), 800);
+            return;
+          }
+        }
+
+        // Verifica só o nome do alias
+        for (const [k, v] of Object.entries(DEMO_ALIASES)) {
+          if (text === k || text === v.user) {
+            voiceText.textContent = '✓ Demo: ' + v.user + ' · Autenticando...';
+            fillLogin(v.user, v.pass);
+            setTimeout(() => doLogin(v.user, v.pass), 800);
+            return;
+          }
+        }
+
+        // Padrão "usuário X senha Y" em comando único
+        const credMatch = text.match(/usu[aá]rio\s+(\S+)\s+senha\s+(.+)/);
+        if (credMatch) {
+          const user = credMatch[1];
+          const pass = parseVoicePassword(credMatch[2]);
+          voiceText.textContent = '✓ Usuário: ' + user + ' | Senha: ' + '•'.repeat(pass.length);
+          fillLogin(user, pass);
+          setTimeout(() => doLogin(user, pass), 800);
+          return;
+        }
+
+        // Capturou apenas o usuário — agora pede a senha
+        capturedUser = text.replace(/\s+/g, '').toLowerCase();
+        document.getElementById('username').value = capturedUser;
+
+        stepUserEl.className = 'voice-step done';
+        voiceText.textContent = '✓ Usuário: "' + capturedUser + '" — agora diga a senha...';
+
+        // Aguarda 1s e abre captura da senha
+        setTimeout(() => startVoiceCapture('password'), 1200);
+
+      } else if (step === 'password') {
+        const pass = parseVoicePassword(text);
+        if (!pass) {
+          voiceText.textContent = '⚠ Não entendi a senha. Tente novamente.';
+          voiceStep = 'idle';
+          capturedUser = '';
+          voiceStepInd.classList.remove('visible');
+          return;
+        }
+
+        voiceText.textContent = '✓ Usuário: "' + capturedUser + '" | Senha: ' + '•'.repeat(pass.length) + ' — Autenticando...';
+        fillLogin(capturedUser, pass);
+
+        stepPassEl.className = 'voice-step done';
+
+        setTimeout(() => {
+          doLogin(capturedUser, pass);
+          capturedUser = '';
+          voiceStep = 'idle';
+          voiceStepInd.classList.remove('visible');
+        }, 800);
+      }
+    }
+
+    function parseVoicePassword(raw) {
+      let p = raw.trim();
+      // Substitui palavras fonéticas
+      for (const [w, c] of Object.entries(PHONETIC_MAP)) {
+        p = p.replace(new RegExp('\\b' + w + '\\b', 'gi'), c);
+      }
+      // Capitaliza palavras separadas por espaço (ex: "admin arroba 123" → "admin@123")
+      p = p.replace(/\s+([a-z])/g, (_, c) => c.toUpperCase()).replace(/\s+/g, '');
+      return p;
+    }
+  </script>
+</body>
+</html>

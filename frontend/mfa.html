@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PETROBRAS AI — Verificação MFA</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .mfa-wrap { width: 100%; max-width: 420px; }
+    .mfa-card { padding: 40px 36px; }
+    .mfa-icon {
+      text-align: center;
+      font-size: 36px;
+      margin-bottom: 8px;
+    }
+    .mfa-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-hi);
+      text-align: center;
+      margin-bottom: 6px;
+    }
+    .mfa-subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+      text-align: center;
+      margin-bottom: 24px;
+      line-height: 1.5;
+    }
+    .demo-code-box {
+      background: var(--green-light);
+      border: 1px solid #C3E6CB;
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      margin-bottom: 20px;
+      font-size: 13px;
+      color: var(--green-dark);
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .demo-code-box:hover { background: #D4EDDA; }
+    .demo-code-label { font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px; }
+    .demo-code-value { font-size: 26px; font-weight: 700; letter-spacing: 8px; color: var(--green-pb); }
+    .corner-tl, .corner-tr, .corner-bl, .corner-br { display: none; }
+    .security-note {
+      margin-top: 16px;
+      font-size: 11px;
+      color: var(--text-muted);
+      text-align: center;
+      line-height: 1.5;
+    }
+    .back-link {
+      display: block;
+      text-align: center;
+      margin-top: 14px;
+      font-family: var(--font-data);
+      font-size: 10px;
+      color: var(--text);
+      text-decoration: none;
+      letter-spacing: 2px;
+      cursor: pointer;
+      transition: color 0.15s;
+    }
+    .back-link:hover { color: var(--green-pb); }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="mfa-wrap">
+      <div class="hud-panel mfa-card" style="position:relative; overflow:hidden;">
+        <div class="corner-tl"></div>
+        <div class="corner-tr"></div>
+        <div class="corner-bl"></div>
+        <div class="corner-br"></div>
+
+        <div class="mfa-icon">🔐</div>
+        <div class="mfa-title">VERIFICAÇÃO MFA</div>
+        <div class="mfa-subtitle">
+          Digite o código de 6 dígitos<br/>
+          enviado para o seu dispositivo autorizado.
+        </div>
+
+        <!-- Em DEV: mostra o código para facilitar testes -->
+        <div id="demoCodeBox" class="demo-code-box" style="display:none;" onclick="fillCode()">
+          <div class="demo-code-label">▸ modo demonstração — clique para preencher</div>
+          <div class="demo-code-value" id="demoCodeValue">------</div>
+        </div>
+
+        <div class="countdown" id="countdown"></div>
+
+        <div class="mfa-boxes" id="mfaBoxes">
+          <input class="mfa-box" type="text" maxlength="1" inputmode="numeric" pattern="[0-9]" />
+          <input class="mfa-box" type="text" maxlength="1" inputmode="numeric" pattern="[0-9]" />
+          <input class="mfa-box" type="text" maxlength="1" inputmode="numeric" pattern="[0-9]" />
+          <input class="mfa-box" type="text" maxlength="1" inputmode="numeric" pattern="[0-9]" />
+          <input class="mfa-box" type="text" maxlength="1" inputmode="numeric" pattern="[0-9]" />
+          <input class="mfa-box" type="text" maxlength="1" inputmode="numeric" pattern="[0-9]" />
+        </div>
+
+        <button class="btn btn-primary" id="mfaBtn" onclick="verifyMFA()">
+          VERIFICAR IDENTIDADE
+        </button>
+
+        <div id="mfaMsg" class="msg"></div>
+
+        <div class="security-note">
+          🔒 Código válido por 5 minutos · Máx. 3 tentativas
+        </div>
+      </div>
+
+      <a class="back-link" onclick="goBack()">◂ VOLTAR AO LOGIN</a>
+    </div>
+  </div>
+
+  <script>
+    const mfaToken = sessionStorage.getItem('mfa_token');
+    const demoCode = sessionStorage.getItem('demo_mfa');
+
+    // Se não houver token MFA, volta ao login
+    if (!mfaToken) {
+      window.location.href = '/';
+    }
+
+    // Exibe código demo se disponível
+    if (demoCode) {
+      document.getElementById('demoCodeBox').style.display = 'block';
+      document.getElementById('demoCodeValue').textContent = demoCode;
+    }
+
+    // ── COUNTDOWN ────────────────────────────────────────────────
+    const startTime = Date.now();
+    const TTL = 5 * 60 * 1000;
+    const countdownEl = document.getElementById('countdown');
+
+    function updateCountdown() {
+      const elapsed   = Date.now() - startTime;
+      const remaining = Math.max(0, TTL - elapsed);
+      const secs      = Math.floor(remaining / 1000);
+      const m         = String(Math.floor(secs / 60)).padStart(2,'0');
+      const s         = String(secs % 60).padStart(2,'0');
+
+      countdownEl.textContent = `Código expira em ${m}:${s}`;
+      if (secs <= 30) {
+        countdownEl.className = 'countdown warn';
+        if (secs === 0) { countdownEl.className = 'countdown expired'; countdownEl.textContent = 'Código expirado. Faça login novamente.'; }
+      }
+    }
+    setInterval(updateCountdown, 1000);
+    updateCountdown();
+
+    // ── NAVEGAÇÃO ENTRE BOXES ──────────────────────────────────────
+    const boxes = document.querySelectorAll('.mfa-box');
+
+    boxes.forEach((box, i) => {
+      box.addEventListener('input', (e) => {
+        const v = e.target.value.replace(/\D/g,'');
+        e.target.value = v;
+        if (v && i < boxes.length - 1) boxes[i + 1].focus();
+        if (getCode().length === 6) verifyMFA();
+      });
+
+      box.addEventListener('keydown', (e) => {
+        if (e.key === 'Backspace' && !box.value && i > 0) {
+          boxes[i - 1].focus();
+        }
+      });
+
+      box.addEventListener('paste', (e) => {
+        e.preventDefault();
+        const pasted = (e.clipboardData.getData('text') || '').replace(/\D/g,'').slice(0, 6);
+        [...pasted].forEach((c, j) => { if (boxes[j]) boxes[j].value = c; });
+        if (pasted.length > 0) boxes[Math.min(pasted.length, 5)].focus();
+        if (pasted.length === 6) verifyMFA();
+      });
+    });
+
+    boxes[0].focus();
+
+    function getCode() {
+      return [...boxes].map(b => b.value).join('');
+    }
+
+    function fillCode() {
+      if (!demoCode) return;
+      [...demoCode].forEach((c, i) => { boxes[i].value = c; });
+      verifyMFA();
+    }
+
+    // ── VERIFICAÇÃO MFA ───────────────────────────────────────────
+    async function verifyMFA() {
+      const code = getCode();
+      const btn  = document.getElementById('mfaBtn');
+      const msg  = document.getElementById('mfaMsg');
+
+      if (code.length !== 6) {
+        showMsg(msg, 'error', '⚠ Digite todos os 6 dígitos.');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> VERIFICANDO...';
+
+      try {
+        const res = await fetch('/api/auth/mfa/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mfa_token: mfaToken, mfa_code: code }),
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          showMsg(msg, 'error', '✕ ' + data.error);
+          // Limpa os boxes
+          boxes.forEach(b => b.value = '');
+          boxes[0].focus();
+          btn.disabled = false;
+          btn.textContent = 'VERIFICAR IDENTIDADE';
+          return;
+        }
+
+        // Salva token de acesso completo
+        sessionStorage.setItem('access_token', data.access_token);
+        sessionStorage.setItem('user_data', JSON.stringify(data.user));
+        sessionStorage.removeItem('mfa_token');
+        sessionStorage.removeItem('demo_mfa');
+
+        showMsg(msg, 'ok', '✓ Identidade confirmada. Iniciando sessão...');
+        setTimeout(() => { window.location.href = '/app'; }, 800);
+
+      } catch (err) {
+        showMsg(msg, 'error', '✕ Erro de conexão.');
+        btn.disabled = false;
+        btn.textContent = 'VERIFICAR IDENTIDADE';
+      }
+    }
+
+    function goBack() {
+      sessionStorage.removeItem('mfa_token');
+      sessionStorage.removeItem('demo_mfa');
+      window.location.href = '/';
+    }
+
+    function showMsg(el, type, text) {
+      el.textContent = text;
+      el.className = `msg show ${type}`;
+    }
+  </script>
+</body>
+</html>
